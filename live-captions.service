@@ -1,0 +1,14 @@
+[Unit]
+Description=Local playback captions for Android over Tailscale
+StartLimitIntervalSec=0
+[Service]
+WorkingDirectory=%h/.local/share/live-captions
+ExecStartPre=/usr/bin/test -e /sys/class/net/tailscale0
+ExecStart=%h/.local/share/live-captions/.venv/bin/python api.py
+Restart=on-failure
+RestartSec=15
+NoNewPrivileges=true
+UMask=0077
+Environment=HF_HUB_OFFLINE=1
+[Install]
+WantedBy=default.target
