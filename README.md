@@ -1,19 +1,19 @@
 # Live Captions
 
-Watch a video on Android with a draggable overlay showing speech and an optional translation. A Linux computer on your Tailscale network runs Whisper and Argos translation locally on CPU. The Android APK includes no fixed server address. Choose a server once by importing its settings file.
+Watch a video on Android with a draggable overlay showing speech and an optional translation. A Linux computer on your Tailscale network runs Whisper and Argos translation locally on CPU. The Android APK includes no fixed server address. Enter your server’s Tailscale IPv4 address once.
 
 Supports English, Vietnamese, Japanese and Mandarin Chinese. Choose a fixed video language for best reliability, or use Auto-detect. Translation between two non-English languages uses English as an intermediate step.
 
 ## Run a server
 
-Use a Linux computer with Tailscale connected, Python 3, uv, OpenSSL, curl and unzip. Allow the phone to reach the computer on TCP ports 8765 and 8766 through Tailscale. The server has no separate password. Every peer allowed to reach the caption endpoint can submit audio. Keep both ports private to your trusted devices.
+Use a Linux computer with Tailscale connected, Python 3, uv, OpenSSL, curl and unzip. Allow the phone to reach the computer on TCP port 8765 through Tailscale. Port 8766 is optional for legacy downloads. The server has no separate password. Every peer allowed to reach the caption endpoint can submit audio. Keep both ports private to your trusted devices.
 
     git clone https://github.com/khuongduy354/live-captions-public.git ~/.local/share/live-captions
     cd ~/.local/share/live-captions
     ./setup.sh
     .venv/bin/python api.py
 
-Setup prints the settings download URL. It creates a certificate for the machine's Tailscale IPv4 address, installs Python dependencies and downloads [Whisper small](https://huggingface.co/Systran/faster-whisper-small) and six [Argos translation packages](https://github.com/argosopentech/argospm-index). Model downloads total roughly 900 MB. Keep server.key private. If the address changes, back up and move both server.crt and server.key out of the folder, rerun setup and reimport the settings.
+Setup prints the server IP. It creates a certificate for the machine's Tailscale IPv4 address, installs Python dependencies and downloads [Whisper small](https://huggingface.co/Systran/faster-whisper-small) and six [Argos translation packages](https://github.com/argosopentech/argospm-index). Model downloads total roughly 900 MB. Keep server.key private. If the address changes, back up and move both server.crt and server.key out of the folder, rerun setup and enter the new address.
 
 For automatic startup, stop the foreground process and install the user unit from the checkout above.
 
@@ -27,8 +27,8 @@ The user service starts at login unless user lingering is enabled. Speech and tr
 ## Connect Android
 
 1. Connect Android 10 or newer to the same Tailscale network. Install LiveCaptions.apk from [Releases](https://github.com/khuongduy354/live-captions-public/releases/latest).
-2. On the phone, open the URL printed by setup, formatted as `http://<server-tailscale-ip>:8766/server.json`. This download uses HTTP inside Tailscale. It contains the server address and public certificate. Only use settings downloaded from your own server.
-3. Tap **Import server settings**, choose the downloaded JSON file and check the address before saving. Import again to switch servers.
+2. Find your computer’s address with `tailscale ip -4` or the desktop **Copy IP** button. Enter it in **Server IP** on Android.
+3. Confirm you are connected to Tailscale and the IP belongs to your server. On first connection the app trusts the certificate at this address and saves it. Later connections require the same certificate. Use **Forget saved server** only after verifying a certificate change.
 4. Choose languages and tap **Start captions**. Grant audio and overlay permissions. Approve Android's screen capture prompt for each session. Choose the entire screen if prompted.
 5. Play a video. Drag the overlay vertically. Stop capture from the app or service notification.
 

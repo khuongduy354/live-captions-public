@@ -28,4 +28,4 @@ for pair in en_vi-1_9 vi_en-1_9 en_zh-1_9 zh_en-1_9 en_ja-1_1 ja_en-1_1; do
   unzip -oq "$tmp/package.zip" "$dir/model/*" "$dir/sentencepiece.model"
  fi
 done
-echo "Run .venv/bin/python api.py and download http://$ip:8766/server.json on Android."
+echo "Run .venv/bin/python api.py and enter $ip in the Android Server IP field."

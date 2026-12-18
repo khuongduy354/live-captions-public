@@ -10,31 +10,48 @@ import android.net.Uri;
 public class Main extends Activity {
  LinearLayout box;
  Spinner src,dst;
- TextView hostLabel;
- void chooseServer(){
-  startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
-    .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),4);
- }
- void importServer(Uri uri){
-  try(java.io.InputStream in=getContentResolver().openInputStream(uri)){
-   java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();
-   byte[] buf=new byte[1024];
-   int count;
-   while((count=in.read(buf))!=-1){
-    if(bytes.size()+count>16384)throw new java.io.IOException();
-    bytes.write(buf,0,count);
+ EditText address;
+ TextView status;
+ int attempt;
+ void connect(){
+  String host=address.getText().toString().trim();
+  try{Server.validateHost(host);}
+  catch(IllegalArgumentException e){address.setError("Enter a Tailscale IPv4 address");address.requestFocus();return;}
+  SharedPreferences prefs=getPreferences(0);
+  String saved=host.equals(prefs.getString("host",""))?prefs.getString("pem",""):"";
+  int current=++attempt;
+  status.setText("Connecting…");
+  new Thread(()->{
+   try{
+    String pem=Server.connect(host,saved);
+    runOnUiThread(()->{
+     if(!validAttempt(current,host))return;
+     prefs.edit().putString("host",host).putString("pem",pem).apply();
+     status.setText("Connected");
+     start();
+    });
+   }catch(Exception e){
+    runOnUiThread(()->{
+     if(validAttempt(current,host))status.setText(
+      e instanceof javax.net.ssl.SSLException || e instanceof java.security.cert.CertificateException
+      ? "Certificate check failed. Verify the server before resetting."
+      : "Unreachable. Check the IP, Tailscale and server.");
+    });
    }
-   org.json.JSONObject obj=new org.json.JSONObject(bytes.toString("UTF-8"));
-   String host=obj.getString("host"),pem=obj.getString("certificate");
-   Server.verify(host,pem);
-   new AlertDialog.Builder(this).setTitle("Use "+host+"?")
-    .setMessage("Only accept settings from your own server. Playback audio will go to this address over Tailscale.")
-    .setNegativeButton("Cancel",null).setPositiveButton("Save",(dialog,which)->{
-      stopService(new Intent(this,Capture.class));
-      getPreferences(0).edit().putString("host",host).putString("pem",pem).apply();
-      hostLabel.setText(host);
-    }).show();
-  }catch(Exception e){Toast.makeText(this,"Choose a valid live-captions.json from your server.",Toast.LENGTH_LONG).show();}
+  }).start();
+ }
+ boolean validAttempt(int current,String host){
+  return current==attempt && !isFinishing() && !isDestroyed() && host.equals(address.getText().toString().trim());
+ }
+ void forget(){
+  new AlertDialog.Builder(this).setTitle("Forget saved server?")
+   .setMessage("This stops captions and removes the saved certificate. Only reconnect to a server you trust.")
+   .setNegativeButton("Cancel",null).setPositiveButton("Forget",(d,w)->{
+    ++attempt;
+    stopService(new Intent(this,Capture.class));
+    getPreferences(0).edit().remove("host").remove("pem").apply();
+    address.setText("");status.setText("Enter your server IP");
+   }).show();
  }
  String[] codes={"en","vi","ja","zh","off"};
  void label(String text,int size){
@@ -54,18 +71,31 @@ public class Main extends Activity {
   ScrollView scroll=new ScrollView(this);box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);
   box.setPadding(52,110,52,110);scroll.addView(box);setContentView(scroll);
   label("Live Captions",30);
-  label("Connect Tailscale. Import your server settings once. Only playback audio is sent.",16);
-  hostLabel=new TextView(this);
-  hostLabel.setText(getPreferences(0).getString("host","No server selected"));
-  hostLabel.setTextSize(18);box.addView(hostLabel);
-  button("Import server settings",v->chooseServer());
+  label("Server IP  ·  Tailscale",14);
+  address=new EditText(this);
+  address.setId(101);
+  address.setSingleLine();
+  address.setHint("100.x.x.x");
+  address.setInputType(android.text.InputType.TYPE_CLASS_PHONE);
+  address.setKeyListener(android.text.method.DigitsKeyListener.getInstance("0123456789."));
+  address.setText(getPreferences(0).getString("host",""));
+  box.addView(address);
+  status=new TextView(this);status.setTextSize(14);
+  status.setText(address.length()==0?"Enter your computer’s Tailscale IP once.":"Saved server");
+  box.addView(status);
+  address.addTextChangedListener(new android.text.TextWatcher(){
+   public void beforeTextChanged(CharSequence s,int a,int b,int c){}
+   public void onTextChanged(CharSequence s,int a,int b,int c){++attempt;status.setText("Tap Start captions to connect");}
+   public void afterTextChanged(android.text.Editable e){}
+  });
   label("Video language",14);src=choice(false);label("Translate into",14);dst=choice(true);
   label("Allow audio and display over apps. Choose Entire screen when Android asks. Then play your video. Drag captions to move.",15);
-  button("Start captions",v->start());
-  button("Stop captions",v->stopService(new Intent(this,Capture.class)));
+  button("Start captions",v->connect());
+  button("Stop captions",v->{++attempt;stopService(new Intent(this,Capture.class));status.setText("Stopped");});
+  button("Forget saved server",v->forget());
  }
  void start(){
-  if(!getPreferences(0).contains("host")){chooseServer();return;}
+  if(!address.getText().toString().trim().equals(getPreferences(0).getString("host",""))){connect();return;}
   if(checkSelfPermission("android.permission.RECORD_AUDIO")!=0){requestPermissions(new String[]{"android.permission.RECORD_AUDIO"},1);return;}
   if(!Settings.canDrawOverlays(this)){startActivityForResult(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName())),3);return;}
   getPreferences(0).edit().remove("code").putInt("src",src.getSelectedItemPosition()).putInt("dst",dst.getSelectedItemPosition()).apply();
@@ -78,7 +108,7 @@ public class Main extends Activity {
  }
  public void onActivityResult(int req,int result,Intent data){
   super.onActivityResult(req,result,data);
-  if(req==4 && result==RESULT_OK && data!=null)importServer(data.getData());
+
   if(req==3 && Settings.canDrawOverlays(this))start();
   if(req==2 && result==RESULT_OK && data!=null)
    startForegroundService(new Intent(this,Capture.class).putExtra("data",data)

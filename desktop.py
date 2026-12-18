@@ -19,7 +19,7 @@ langs = {
     "Captions only": "off",
 }
 host = sp.check_output(["tailscale", "ip", "-4"], text=True).strip()
-url = f"http://{host}:8766/server.json"
+
 
 
 def submit(pcm, src, dst):
@@ -87,7 +87,7 @@ def launch():
             f"{w}x{h}+{(root.winfo_screenwidth() - w) // 2}+{root.winfo_screenheight() - h - 65}"
         )
 
-    position(600, 195)
+    position(640, 222)
 
     def drag(e):
         root.geometry(f"+{e.x_root - root.dx}+{e.y_root - root.dy}")
@@ -106,8 +106,19 @@ def launch():
         return l
 
     label("Live Captions", 16)
-    label("Android  ·  Connect Tailscale, then download server settings", 11, "#8ce4d5")
-    label(url, 11)
+    label("Enter this Tailscale IP on Android", 11, "#8ce4d5")
+    server = tk.Frame(root, bg=bg)
+    server.pack(pady=5)
+    tk.Label(server, text=host, font=("Noto Sans", 17), fg="white", bg=bg).pack(side="left")
+
+    def copy_ip():
+        root.clipboard_clear()
+        root.clipboard_append(host)
+        copy.config(text="Copied")
+        copy.after(1600, lambda: copy.config(text="Copy IP"))
+
+    copy = ttk.Button(server, text="Copy IP", command=copy_ip)
+    copy.pack(side="left", padx=12)
     row = tk.Frame(root, bg=bg)
     row.pack(pady=10)
 

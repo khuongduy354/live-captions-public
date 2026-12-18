@@ -120,7 +120,7 @@ public class Capture extends Service {
     String a=obj.getString("text"),b=obj.getString("translation");
     if(!a.isEmpty())show(b.isEmpty()?a:a+"\n"+b);
    }
-  }catch(Exception e){show("Check Tailscale and server settings");}
+  }catch(Exception e){show("Check Tailscale and server IP");}
   finally{if(connection!=null)connection.disconnect();}
  }
  public void onDestroy(){
